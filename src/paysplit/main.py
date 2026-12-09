@@ -8,6 +8,7 @@ from paysplit.database import (
     check_database_connection,
     initialize_database,
 )
+from paysplit.auth import router as auth_router
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -17,6 +18,8 @@ app = FastAPI(
     description="Automated salary distribution platform",
     version="1.0.0",
 )
+
+app.include_router(auth_router)
 
 
 @app.on_event("startup")
