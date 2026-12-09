@@ -1,9 +1,13 @@
+
 import logging
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from paysplit.database import check_database_connection
+from paysplit.database import (
+    check_database_connection,
+    initialize_database,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -13,6 +17,15 @@ app = FastAPI(
     description="Automated salary distribution platform",
     version="1.0.0",
 )
+
+
+@app.on_event("startup")
+def startup():
+    try:
+        initialize_database()
+        logger.info("PaySplit database schema initialized successfully")
+    except Exception:
+        logger.exception("Database initialization failed")
 
 
 @app.get("/")
@@ -35,23 +48,21 @@ def health():
 @app.get("/db-health")
 def database_health():
     try:
-        connected = check_database_connection()
-
-        if connected:
+        if check_database_connection():
             return {
                 "application": "PaySplit",
                 "database": "connected",
                 "status": "healthy",
             }
 
-        return JSONResponse(
-            status_code=503,
-            content={"database": "unavailable", "status": "unhealthy"},
-        )
+        raise RuntimeError("Database check failed")
 
     except Exception:
         logger.exception("Database connection check failed")
         return JSONResponse(
             status_code=503,
-            content={"database": "unavailable", "status": "unhealthy"},
+            content={
+                "database": "unavailable",
+                "status": "unhealthy",
+            },
         )

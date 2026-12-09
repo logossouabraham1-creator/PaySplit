@@ -1,8 +1,11 @@
+
 import os
+from pathlib import Path
+
 import pymysql
 
 
-def check_database_connection():
+def get_db_connection():
     required = [
         "DB_HOST",
         "DB_PORT",
@@ -11,27 +14,56 @@ def check_database_connection():
         "DB_NAME",
     ]
 
-    missing = [name for name in required if not os.getenv(name)]
+    missing = [key for key in required if not os.getenv(key)]
     if missing:
         raise RuntimeError(
             f"Missing database configuration: {', '.join(missing)}"
         )
 
-    connection = pymysql.connect(
+    return pymysql.connect(
         host=os.environ["DB_HOST"],
         port=int(os.environ["DB_PORT"]),
         user=os.environ["DB_USER"],
         password=os.environ["DB_PASSWORD"],
         database=os.environ["DB_NAME"],
-        connect_timeout=5,
-        read_timeout=5,
-        write_timeout=5,
+        charset="utf8mb4",
+        cursorclass=pymysql.cursors.DictCursor,
+        autocommit=False,
+        connect_timeout=10,
     )
+
+
+def check_database_connection():
+    connection = get_db_connection()
 
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
-            result = cursor.fetchone()
-            return result[0] == 1
+            return cursor.fetchone() is not None
+    finally:
+        connection.close()
+
+
+def initialize_database():
+    schema_path = Path(__file__).parent / "sql" / "schema.sql"
+    schema = schema_path.read_text(encoding="utf-8")
+
+    connection = get_db_connection()
+
+    try:
+        with connection.cursor() as cursor:
+            for statement in schema.split(";"):
+                statement = statement.strip()
+
+                if statement:
+                    cursor.execute(statement)
+
+        connection.commit()
+        return True
+
+    except Exception:
+        connection.rollback()
+        raise
+
     finally:
         connection.close()
