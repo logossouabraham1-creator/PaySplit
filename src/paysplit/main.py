@@ -2,6 +2,7 @@ import logging
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from paysplit.beneficiaries import router as beneficiaries_router
 
 from paysplit.database import (
     check_database_connection,
@@ -22,6 +23,7 @@ app = FastAPI(
 
 app.include_router(auth_router)
 app.include_router(wallets_router)
+app.include_router(beneficiaries_router)
 
 
 @app.on_event("startup")
