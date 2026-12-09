@@ -1,4 +1,3 @@
-
 import logging
 
 from fastapi import FastAPI
@@ -9,6 +8,8 @@ from paysplit.database import (
     initialize_database,
 )
 from paysplit.auth import router as auth_router
+from paysplit.wallets import router as wallets_router
+
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -20,6 +21,7 @@ app = FastAPI(
 )
 
 app.include_router(auth_router)
+app.include_router(wallets_router)
 
 
 @app.on_event("startup")
