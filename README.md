@@ -1,18 +1,20 @@
 PaySplit
 
-PaySplit is a salary distribution platform that allows users to manage wallets, beneficiaries, salary payments, and automated salary allocation rules. It provides allocation previews and internal ledger records for tracking how salary funds are distributed.
+PaySplit is a salary distribution platform that allows users to manage wallets, beneficiaries, salary payments, and salary allocation rules. It provides allocation previews and internal ledger records for tracking how salary funds are distributed.
 
-Live API: https://paysplit-production.up.railway.app
-Interactive API documentation: https://paysplit-production.up.railway.app/docs
-Alternative documentation: https://paysplit-production.up.railway.app/redoc
-OpenAPI specification: https://paysplit-production.up.railway.app/openapi.json
+Live Application
+
+- Live API: https://paysplit-production.up.railway.app
+- Swagger documentation: https://paysplit-production.up.railway.app/docs
+- ReDoc documentation: https://paysplit-production.up.railway.app/redoc
+- OpenAPI specification: https://paysplit-production.up.railway.app/openapi.json
 
 «Important: PaySplit currently performs internal salary allocation and accounting simulations. It does not connect to banks or payment providers and does not make real transfers to beneficiaries.»
 
 Features
 
 - User registration and login.
-- Secure password hashing and JWT authentication.
+- Password hashing and JWT authentication.
 - Wallet creation and balance retrieval.
 - Beneficiary management.
 - Configurable salary split rules and priorities.
@@ -44,20 +46,22 @@ How It Works
 4. A salary payment is recorded.
 5. PaySplit calculates and previews the allocation.
 6. Salary receipt can be simulated.
-7. The internal execution process records wallet allocations, beneficiary payable amounts, and accounting entries.
-8. The user can retrieve the execution records and ledger totals.
+7. Internal execution records wallet allocations, beneficiary payable amounts, and accounting entries.
+8. The user can retrieve execution records and ledger totals.
 
-Amounts are stored in kobo (₦1 = 100 kobo) to support accurate currency calculations.
+Amounts are stored in kobo (₦1 = 100 kobo).
 
 API Endpoints
+
+All routes are relative to the live API base URL. Protected endpoints require a valid bearer token. Use the Authorize button in Swagger to authenticate.
 
 Authentication
 
 Method| Endpoint| Description
 POST| "/auth/register"| Register a user
-POST| "/auth/login"| Log in with JSON credentials
+POST| "/auth/login"| Log in
 POST| "/auth/token"| Obtain an OAuth2 bearer token
-GET| "/auth/me"| Retrieve the authenticated user's profile
+GET| "/auth/me"| Retrieve authenticated user profile
 
 Wallets
 
@@ -102,8 +106,6 @@ GET| "/"| API welcome response
 GET| "/health"| Application health check
 GET| "/db-health"| Database connection check
 
-Protected endpoints require a valid bearer token. Use the Authorize button in Swagger documentation to authenticate.
-
 Database Structure
 
 The MySQL schema is located at "src/paysplit/sql/schema.sql".
@@ -143,7 +145,7 @@ cd PaySplit
 
 python -m venv .venv
 
-Activate it on Linux/macOS:
+Activate on Linux/macOS:
 
 source .venv/bin/activate
 
@@ -181,24 +183,26 @@ Windows PowerShell:
 
 Copy-Item .env.example .env
 
-Update the database credentials and generate a secure JWT secret:
+Generate a secure JWT secret:
 
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 
-Use the generated value for "JWT_SECRET_KEY".
+Use the generated value for "JWT_SECRET_KEY" in your ".env" file.
 
 Never commit your ".env" file or expose production credentials.
 
 6. Run the application
 
+Linux/macOS:
+
 PYTHONPATH=src uvicorn paysplit.main:app --reload
 
-On Windows PowerShell:
+Windows PowerShell:
 
 $env:PYTHONPATH = "src"
 uvicorn paysplit.main:app --reload
 
-Open:
+Open the local API documentation at:
 
 "http://127.0.0.1:8000/docs"
 
@@ -206,19 +210,15 @@ The application initializes its database tables during startup. The MySQL databa
 
 Running Tests
 
-Run the automated tests with:
-
 PYTHONPATH=src pytest -q
 
 The current test suite contains basic application and health-endpoint tests. Full integration coverage for authentication, database operations, salary allocation, and ledger execution remains a future improvement.
 
 Deployment
 
-PaySplit is deployed on Railway.
+PaySplit is deployed on Railway. The repository includes a "Procfile" for running the FastAPI application with Uvicorn.
 
-The repository includes a "Procfile" for running the FastAPI application with Uvicorn.
-
-Configure these environment variables in the hosting platform:
+Configure these environment variables on the hosting platform:
 
 DB_HOST=
 DB_PORT=
@@ -229,7 +229,7 @@ JWT_SECRET_KEY=
 JWT_ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=60
 
-Use the database connection details supplied by your hosting provider.
+Use the database connection details supplied by your hosting provider. Never commit production credentials.
 
 Project Structure
 
