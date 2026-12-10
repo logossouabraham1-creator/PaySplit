@@ -9,15 +9,18 @@ import pymysql
 
 from pwdlib import PasswordHash
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field, field_validator
 
 from paysplit.database import get_db_connection
 
+
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 password_hash = PasswordHash.recommended()
-bearer_scheme = HTTPBearer()
+
+# Swagger obtains tokens automatically through this endpoint.
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
 
 
 class RegisterRequest(BaseModel):
@@ -120,6 +123,36 @@ def issue_token(user_id, connection):
     return token
 
 
+def authenticate_user(email, password, connection):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT id, full_name, email, password_hash, status
+            FROM users
+            WHERE email = %s
+            """,
+            (email.strip().lower(),),
+        )
+
+        user = cursor.fetchone()
+
+    if not user or not password_hash.verify(
+        password, user["password_hash"]
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password",
+        )
+
+    if user["status"] == "suspended":
+        raise HTTPException(
+            status_code=403,
+            detail="This account has been suspended",
+        )
+
+    return user
+
+
 @router.post("/register", status_code=201)
 def register(data: RegisterRequest):
     connection = get_db_connection()
@@ -161,6 +194,7 @@ def register(data: RegisterRequest):
 
     except pymysql.err.IntegrityError:
         connection.rollback()
+
         raise HTTPException(
             status_code=409,
             detail="Email or phone number already registered",
@@ -174,36 +208,17 @@ def register(data: RegisterRequest):
         connection.close()
 
 
+# Existing JSON login endpoint remains available.
 @router.post("/login")
 def login(data: LoginRequest):
     connection = get_db_connection()
 
     try:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT id, full_name, email, password_hash, status
-                FROM users
-                WHERE email = %s
-                """,
-                (data.email.strip().lower(),),
-            )
-
-            user = cursor.fetchone()
-
-        if not user or not password_hash.verify(
-            data.password, user["password_hash"]
-        ):
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid email or password",
-            )
-
-        if user["status"] == "suspended":
-            raise HTTPException(
-                status_code=403,
-                detail="This account has been suspended",
-            )
+        user = authenticate_user(
+            data.email,
+            data.password,
+            connection,
+        )
 
         token = issue_token(user["id"], connection)
         connection.commit()
@@ -228,11 +243,39 @@ def login(data: LoginRequest):
         connection.close()
 
 
-def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+# OAuth2 form login used by Swagger's Authorize button.
+@router.post("/token")
+def swagger_login(
+    form_data: OAuth2PasswordRequestForm = Depends(),
 ):
-    token = credentials.credentials
+    connection = get_db_connection()
 
+    try:
+        # Swagger sends the email in the username field.
+        user = authenticate_user(
+            form_data.username,
+            form_data.password,
+            connection,
+        )
+
+        token = issue_token(user["id"], connection)
+        connection.commit()
+
+        return {
+            "access_token": token,
+            "token_type": "bearer",
+        }
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+
+# Shared authentication dependency for protected endpoints.
+def get_current_user(token: str = Depends(oauth2_scheme)):
     try:
         secret, algorithm, _ = get_jwt_settings()
 
