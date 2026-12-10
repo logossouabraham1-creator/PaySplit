@@ -1,8 +1,12 @@
+"""MySQL database connection and schema initialization."""
 
 import os
 from pathlib import Path
 
 import pymysql
+
+# Load local .env settings before reading database configuration.
+from paysplit import config  # noqa: F401
 
 
 def get_db_connection():
@@ -20,9 +24,14 @@ def get_db_connection():
             f"Missing database configuration: {', '.join(missing)}"
         )
 
+    try:
+        port = int(os.environ["DB_PORT"])
+    except ValueError as exc:
+        raise RuntimeError("DB_PORT must be a valid integer") from exc
+
     return pymysql.connect(
         host=os.environ["DB_HOST"],
-        port=int(os.environ["DB_PORT"]),
+        port=port,
         user=os.environ["DB_USER"],
         password=os.environ["DB_PASSWORD"],
         database=os.environ["DB_NAME"],

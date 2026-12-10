@@ -1,10 +1,29 @@
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
+
+# Python
 __pycache__/
 *.py[cod]
-.venv/
-venv/
+*.pyo
+*.egg-info/
 .pytest_cache/
 .coverage
+.coverage.*
 htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local databases and logs
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
