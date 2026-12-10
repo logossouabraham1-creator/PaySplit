@@ -179,3 +179,104 @@ def get_salary_payment(
 
     finally:
         connection.close()
+
+
+
+@router.get("/{payment_id}/split-preview")
+def preview_salary_split(
+    payment_id: int,
+    user=Depends(get_current_user),
+):
+    connection = get_db_connection()
+
+    try:
+        with connection.cursor() as cursor:
+            # Retrieve the salary payment belonging to this user.
+            cursor.execute(
+                """
+                SELECT id, external_reference, amount_kobo, status
+                FROM salary_payments
+                WHERE id = %s AND user_id = %s
+                """,
+                (payment_id, user["id"]),
+            )
+
+            payment = cursor.fetchone()
+
+            if payment is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Salary payment not found",
+                )
+
+            # Only pending payments can use this preview.
+            if payment["status"] != "pending":
+                raise HTTPException(
+                    status_code=409,
+                    detail="Split preview is only available for pending salary payments",
+                )
+
+            # Retrieve active rules in priority order.
+            cursor.execute(
+                """
+                SELECT
+                    id,
+                    beneficiary_id,
+                    allocation_bps,
+                    priority
+                FROM split_rules
+                WHERE user_id = %s AND is_active = TRUE
+                ORDER BY priority ASC, id ASC
+                """,
+                (user["id"],),
+            )
+
+            rules = cursor.fetchall()
+
+        amount_kobo = int(payment["amount_kobo"])
+        total_bps = sum(int(rule["allocation_bps"]) for rule in rules)
+
+        if total_bps > 10000:
+            raise HTTPException(
+                status_code=409,
+                detail="Active split rules exceed the 100% allocation limit",
+            )
+
+        allocations = []
+        total_allocated = 0
+
+        for rule in rules:
+            allocation_bps = int(rule["allocation_bps"])
+
+            # Integer arithmetic keeps money calculations precise.
+            allocation_amount = (
+                amount_kobo * allocation_bps
+            ) // 10000
+
+            total_allocated += allocation_amount
+
+            allocations.append({
+                "rule_id": rule["id"],
+                "beneficiary_id": rule["beneficiary_id"],
+                "priority": rule["priority"],
+                "allocation_bps": allocation_bps,
+                "percentage": allocation_bps / 100,
+                "amount_kobo": allocation_amount,
+            })
+
+        return {
+            "message": "Salary split preview calculated successfully",
+            "payment_id": payment["id"],
+            "external_reference": payment["external_reference"],
+            "payment_status": payment["status"],
+            "total_amount_kobo": amount_kobo,
+            "total_allocation_bps": total_bps,
+            "total_allocated_kobo": total_allocated,
+            "unallocated_kobo": amount_kobo - total_allocated,
+            "allocations": allocations,
+            "execution_status": "preview_only",
+            "money_transferred": False,
+        }
+
+    finally:
+        connection.close()
