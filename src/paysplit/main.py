@@ -12,6 +12,7 @@ from paysplit.database import (
 from paysplit.auth import router as auth_router
 from paysplit.wallets import router as wallets_router
 from paysplit.split_rules import router as split_rules_router
+from paysplit.salary_payments import router as salary_payments_router
 
 
 logging.basicConfig(level=logging.INFO)
@@ -27,6 +28,7 @@ app.include_router(auth_router)
 app.include_router(wallets_router)
 app.include_router(beneficiaries_router)
 app.include_router(split_rules_router)
+app.include_router(salary_payments_router)
 
 
 @app.on_event("startup")
